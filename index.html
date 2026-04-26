@@ -1,0 +1,37 @@
+// 警報偵測器
+function checkAlert(klineBuffer) {
+  // klineBuffer: 最近N根已收盤的1m K線
+  if (klineBuffer.length < 5) return false;
+
+  const last5 = klineBuffer.slice(-5);
+
+  // 條件C：每根都是陽線
+  const allBullish = last5.every(k => k.close > k.open);
+
+  // 條件A：頭尾累計漲幅
+  const startPrice = last5[0].open;
+  const endPrice = last5[4].close;
+  const gain = (endPrice - startPrice) / startPrice;
+
+  return allBullish && gain >= 0.15;
+}
+
+// WebSocket 接收（只處理已收盤K線）
+ws.onmessage = (event) => {
+  const kline = JSON.parse(event.data).k;
+  if (!kline.x) return; // x=false 表示未收盤，跳過
+
+  klineBuffer.push({
+    open: parseFloat(kline.o),
+    close: parseFloat(kline.c),
+    high: parseFloat(kline.h),
+    low: parseFloat(kline.l),
+    time: kline.t,
+  });
+
+  if (klineBuffer.length > 100) klineBuffer.shift(); // 控制記憶體
+
+  if (checkAlert(klineBuffer)) {
+    triggerNotification(); // 發推播
+  }
+};
